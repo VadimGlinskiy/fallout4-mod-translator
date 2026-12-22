@@ -62,9 +62,7 @@ INFO_TEXT_FIELDS = {
     ('INFO', 'NAM1'), ('INFO', 'RNAM'),
 }
 
-SCRIPT_FIELDS = {
-
-}
+SCRIPT_FIELDS = set()
 
 BOOK_TEXT_FIELDS = {
     ('BOOK', 'DESC'), ('MESG', 'DESC'), ('MESG', 'ITXT'), ('MESG', 'NNAM'), ('PERK', 'DESC'),
