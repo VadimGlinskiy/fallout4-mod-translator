@@ -54,7 +54,7 @@ python $TOOL slice-all --work "D:\Projects\fallout4-mod-translator\work\<ModName
 ```
 - Translate `quests.txt` -> `out/quests.json` and write a short `PLOT_SUMMARY.md`.
 - Translate `books_*.json` (books, messages, terminal text, perk descriptions) and `dial_*.txt`.
-- Do NOT spawn subagents unless the user explicitly asks. For each chunk use only its `_glossary.md`, `PLOT_SUMMARY.md` (dialogues), the chunk itself, optional `_1c_refs.json`, and Section 1 rules.
+- Small/medium mods (`<= ~1,000` entries): translate chunks directly in one session. Large mods (`> ~1,000` entries): use isolated contexts/subagents (verify `out/<chunk>.json` exists on disk after each!) to keep `Cache read` down. Keep player gender neutral on the **first pass**. For each chunk use only its `_glossary.md`, `PLOT_SUMMARY.md` (dialogues), the chunk itself, optional `_1c_refs.json`, and Section 1 rules.
 - Output `{ "<idx>": "<Russian>" }` to `out/<name>.json`. For dialogues translate ONLY non-`[CTX]` lines from `chunks/<name>.keys.json`.
 - Keep each chunk lean: **1 read -> 1 JSON write -> 1 check**.
 
