@@ -98,6 +98,15 @@ A/B-тест в двух отдельных пустых сессиях на **`
 - **Экономия `prepare`:** `Auto-BDD` — 33 строки сразу по официальному канону, дубли — 6, `Auto-TM` — 0. Сумма `*_glossary.md` — `4 191` Б (`86` терминов на 3 чанка).
 - **Качество и безопасность:** `audit` поймал и заменил `5× ³` -> «куб. см»; финал полностью чист (`BOM`, `CRLF`, `0` одиночных LF, `0` мутаций служебных полей, `0` критических ошибок). A перезаписал все 313 записей в `STATUS=50`.
 
+## Другие игры
+
+- [TES III: Morrowind](https://github.com/VadimGlinskiy/morrowind-mod-translator)
+- [TES IV: Oblivion](https://github.com/VadimGlinskiy/oblivion-mod-translator)
+- [TES V: Skyrim](https://github.com/VadimGlinskiy/skyrim-mod-translator)
+- [Fallout 3](https://github.com/VadimGlinskiy/follaut3-mod-translator)
+- [Fallout: New Vegas](https://github.com/VadimGlinskiy/vegas-mod-translator)
+- **Fallout 4** (этот репозиторий)
+
 ## Лицензия
 
 [Apache 2.0](LICENSE)
