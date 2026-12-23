@@ -30,6 +30,8 @@ Check every translated line against its original. These tokens must survive exac
 ## 3. Standard Pipeline
 
 ```powershell
+# Use the folder next to this SKILL.md if cloned into the skills dir, otherwise your clone path:
+$REPO = "D:\Projects\fallout4-mod-translator"
 $TOOL = "$REPO\eet_tool.py"
 ```
 
