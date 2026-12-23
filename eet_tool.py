@@ -79,6 +79,7 @@ BOOK_PROSE_CHAMP = 'DESC'
 BOOK_TITLE_CHAMP = 'FULL'
 QUEST_TITLE_CHAMP = 'FULL'
 TAG_CHECK_ALL = True
+CHECK_CP1251 = False
 # ==== END GAME CONFIG ====
 
 BUNDLED_BDD_GZ = REPO_DIR / 'data' / BDD_FILE_NAME
@@ -895,11 +896,12 @@ def cmd_tm_import(args):
         if has_forbidden(trad):
             skipped += 1
             continue
-        try:
-            trad.encode('cp1251')
-        except UnicodeEncodeError:
-            skipped += 1
-            continue
+        if CHECK_CP1251:
+            try:
+                trad.encode('cp1251')
+            except UnicodeEncodeError:
+                skipped += 1
+                continue
         conn.execute('INSERT OR REPLACE INTO tm VALUES (?,?,?,?)',
                      (e.findtext('GRUP') or '', e.findtext('CHAMP') or '', norm_text(orig), trad))
         added += 1
@@ -1037,10 +1039,11 @@ def run_audit(work_dir: Path):
 
         if has_forbidden(t):
             glyph_err.append((i, g, c, has_forbidden(t), t[:80]))
-        try:
-            t.encode('cp1251')
-        except UnicodeEncodeError as ex:
-            cp_err.append((i, g, c, str(ex)))
+        if CHECK_CP1251:
+            try:
+                t.encode('cp1251')
+            except UnicodeEncodeError as ex:
+                cp_err.append((i, g, c, str(ex)))
         if c != 'SCTX' and (g, c) not in BOOK_TEXT_FIELDS and (' !' in t or ' ?' in t):
             space_err.append((i, g, c, t[:80]))
         if i in merged and ((g, c) in BOOK_TEXT_FIELDS or TAG_CHECK_ALL):
