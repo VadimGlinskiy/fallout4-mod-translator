@@ -1,6 +1,6 @@
 work/
-data/bdd.sqlite
-data/tm.sqlite
+data/*.sqlite
 __pycache__/
 *.pyc
 *.tmp
+.pytest_cache/

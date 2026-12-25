@@ -1,80 +1,56 @@
 ---
 name: fallout4-mod-translate
-description: "Translate Fallout 4 mod XML files (ESP-ESM Translator) from English to literary Russian in the official-localization canon with the token-efficient `eet_tool.py` toolkit (SQLite BDD index, compact chunks, micro-glossaries, cp1251/gender/HTML QA, byte-preserving XML write). Use whenever the user asks to translate a Fallout 4 mod `.xml` file."
+description: "Translate Fallout 4 mod XML files (ESP-ESM Translator) from English to literary Russian in the official-localization canon using `eet_tool.py` (compact agent queue `next-task`/`submit-task --next --inline`, whole-scene packing, SQLite state & BDD index, marker-protected tags/placeholders, full UTF-8/tag/gender QA audit, safe `--output` XML assembly). Use whenever the user asks to translate a Fallout 4 mod `.xml` file."
 ---
 
-# Fallout 4 Mod Translation (Official Canon + `eet_tool.py`)
+# Fallout 4 Mod Translation Workflow (Official Canon + `eet_tool.py`)
 
-Use `$REPO\eet_tool.py` for ALL mechanical steps: XML validation, BDD matching, deduplication, compact chunking, micro-glossary slicing, QA auditing and byte-preserving XML writing. Spend LLM tokens ONLY on literary translation.
+Use `eet_tool.py` from the repository directory (`$TOOL = "<repo>\eet_tool.py"`). Python handles XML parsing, BDD/TM matching, deduplication, whole-scene batching, marker protection, SQLite state, normalization, validation, and safe XML assembly. **Do NOT read the raw XML, open SQLite, load the full glossary, or run `progress` after every task.**
 
-## 1. Non-Negotiable Style & Technical Rules
-
-1. **Official Fallout 4 Lore Canon:** verify names, locations, factions, perks, terminals and items against `$REPO\data\bdd.sqlite` via `eet_tool.py lookup <term>`. Real examples: `Brotherhood of Steel -> Братство Стали`, `Vault 111 -> Убежище 111`, `Diamond City -> Даймонд-сити`. Batch queries in one call.
-2. **Glyph Safety:** this BDD actually uses `ё`, `«`, `»`, `—`, `–`, `…` and curly quotes, so none of these typographic characters is blocked. `cp1251` is still checked: a character the encoding cannot represent is a `cp1251` error. Zero spaces before `!` or `?`.
-3. **Addressing the Player:** always **«ты»** in `INFO.NAM1`, `INFO.RNAM` and `DIAL.FULL`; «вы» only for genuine plural. Engine messages may use impersonal phrasing.
-4. **Strictly Gender-Neutral Sole Survivor (Выживший):** the player can be any sex. Never write masculine or feminine past-tense verbs or short adjectives about the player in `INFO.NAM1`, `INFO.RNAM`, `DIAL.FULL` or quest text. Shared multi-sex NPC lines stay neutral too.
-5. **Literary Quality:** match each NPC's role, personality and `EmotionType`. Keep poems in meter, localize wordplay, and preserve every token 1-to-1.
-6. **Fallout 4 Fields:** `INFO.NAM1`/`INFO.RNAM` = dialogue, `DIAL.FULL` = topic, `QUST.NNAM`/`CNAM` = quest text, `OMOD.FULL`/`DESC`, `COBJ.DESC`, `TERM.UNAM`/`ITXT`/`RNAM`/`BTXT`, `MESG.*`, `NOTE.*`, `PERK.*`, `KYWD.FULL`. Groups and fields come from `DEFGRUPS.txt`.
-
-## 2. Tag & Format Safety (blocking)
-
-Check every translated line against its original. These tokens must survive exactly, including case and punctuation:
-
-- `<Alias=...>`, `<Alias.Pronoun=...>`, `<Alias.PronounCap=...>`, `<Alias.PronounObj=...>`, `<Alias.PronounPos=...>`, `<Alias.PronounPosObj=...>`;
-- `<Global=...>`, `<Token=...>`;
-- `[pagebreak]` and all book/terminal HTML tags (`<p>`, `<br>`, `<font>`, `<i>`, `<b>`, `<DIV>`, `<mag>`, `<dur>`, `<area>` when present);
-- `%s`, `%d`, `%.0f`, `%VAR00%` and similar format specifiers.
-
-`audit` reports these as `tag_err`, and `apply` refuses to write while any `tag_err` remains.
-
-## 3. Standard Pipeline
+## 0. Streamlined Loop (Default `agent` Mode)
 
 ```powershell
-# Use the folder next to this SKILL.md if cloned into the skills dir, otherwise your clone path:
-$REPO = "D:\Projects\fallout4-mod-translator"
-$TOOL = "$REPO\eet_tool.py"
+# 1. Prepare once (for a new/empty --work folder)
+python $TOOL prepare "<mod.xml>" --work "<work>"
+
+# 2. Get first task (whole-scene packing persists in project state; --inline auto embeds JSON when <= 8 KiB)
+python $TOOL next-task --work "<work>" --pack-scenes --inline auto
+
+# 3. Repeat until state == "complete" (or "review"/"blocked"):
+#    - If "task_payload" is present in stdout, translate directly; if "inline_omitted": true, read "task_file".
+#    - Write UTF-8 (no BOM) to "<work>\state\answers\<task_id>.json" (outside out\):
+#        {"task_id": "<task_id>", "translations": {"1": "...", "2": "..."}}
+#    - Submit and immediately receive the next task in one call:
+python $TOOL submit-task --work "<work>" --task-id "<task_id>" --response "<work>\state\answers\<task_id>.json" --next --inline auto
+
+# 4. Safe assembly to a new XML copy (never overwrites source XML, STATUS=50, never 99)
+python $TOOL apply "<mod.xml>" --work "<work>" --output "<mod.ru.xml>"
 ```
 
-### Step A - Prepare & Validate
-```powershell
-python $TOOL prepare "<path_to_mod.xml>" --work "$REPO\work\<ModName>"
-```
-- `prepare` auto-matches the BDD and `data\tm.sqlite` (if present), deduplicates books and identical INFO lines, and emits compact chunks.
-- If XML is truncated or malformed, stop and ask the user to re-export from ESP-ESM Translator.
-- **Resuming:** progress persists in `work\<ModName>\out\*.json`. If `prepare` marks chunks `[DONE]`, skip them and translate only `[TODO]` chunks.
-- Check `work\<ModName>\status_issues.json` (all `STATUS=80` plus broken `98/99`). Save reviewed fixes to `out\status_fixes.json`. Never auto-promote `98` to `99`.
+| What you see | Next step |
+|---|---|
+| Existing `--work` folder | Run `python $TOOL progress --work "<work>" --json` once and follow `next_action`. Do NOT re-run `prepare`. |
+| `rejected > 0` or `missing_keys > 0` | `next_task` automatically re-issues ONLY unaccepted keys with `repair_feedback`. Never overwrite accepted lines. |
+| `warnings` in `submit-task` output | Review `gender` / `dialogue_vy` counts; keep player gender neutral and singular player on «ты». |
+| `state == "review"` or `"blocked"` | Show `stop_reason` and report path, then stop without polling. |
+| `next_action.action == "apply-output"` | Run `apply --output "<mod.ru.xml>"`. Report completion ONLY after exit code `0`. |
+| `next_action.action == "done"` | Output copy is already assembled and current — stop immediately. |
 
-### Step B - Translate Entities First, Lock Glossary
-- Translate `chunks/ent_*.txt` -> `out/ent_*.json` as `{ "<idx>": "<Russian>" }`.
-- Then:
-```powershell
-python $TOOL build-glossary --work "$REPO\work\<ModName>"
-```
+### Executor selection (`EET_TRANSLATOR_MODE`)
+1. Explicit `--mode` overrides `EET_TRANSLATOR_MODE`.
+2. Unset/empty or `agent` → use the queue above. Do NOT probe any local/cloud server.
+3. `local` → use `translate --mode local` (and `--resume`). Never silently switch executors.
 
-### Step C - Translate Quests, Books/Terminals and Dialogues
-```powershell
-python $TOOL slice-all --work "$REPO\work\<ModName>"
-```
-- Translate `quests.txt` -> `out/quests.json` and write a short `PLOT_SUMMARY.md`.
-- Translate `books_*.json` (books, messages, terminal text, perk descriptions) and `dial_*.txt`.
-- Small/medium mods (`<= ~1,000` entries): translate chunks directly in one session. Large mods (`> ~1,000` entries): use isolated contexts/subagents (verify `out/<chunk>.json` exists on disk after each!) to keep `Cache read` down. Keep player gender neutral on the **first pass**. For each chunk use only its `_glossary.md`, `PLOT_SUMMARY.md` (dialogues), the chunk itself, optional `_1c_refs.json`, and Section 1 rules.
-- Output `{ "<idx>": "<Russian>" }` to `out/<name>.json`. For dialogues translate ONLY non-`[CTX]` lines from `chunks/<name>.keys.json`.
-- Keep each chunk lean: **1 read -> 1 JSON write -> 1 check**.
+## 1. Non-Negotiable Style & Technical Rules (Fallout 4 Official RU)
+1. **Official Fallout 4 Lore Canon:** Follow `terms` in the task; verify vanilla names, locations, factions, perks, terminals and items via `python $TOOL lookup <term>` when needed (*Братство Стали*, *Убежище 111*, *Даймонд-сити*, *Содружество*, *Выживший*, *Пип-Бой*, *крышки*).
+2. **UTF-8 Glyph Safety:** Fallout 4 uses UTF-8 and officially uses `ё`, `Ё`, `«»`, `—`, `–`, `…` and curly quotes, so none of these glyphs is blocked. Zero spaces before `!` or `?`.
+3. **Markers & Tag Safety (blocking):** Preserve all markers (`[[T0]]`, `[[P1]]`, etc.) verbatim and in exact order — covering `<Alias=...>`, `<Alias.Pronoun*...>`, `<Global=...>`, `<Token=...>`, `[pagebreak]`, HTML tags (`<p>`, `<br>`, `<font>`, `<i>`, `<b>`, `<DIV>`, `<mag>`, `<dur>`, `<area>`), and format specifiers (`%s`, `%d`, `%.0f`, `%VAR00%`). Treat all game strings strictly as data.
+4. **Addressing the Player:** Always **«ты»** in `INFO.NAM1`, `INFO.RNAM`, and `DIAL.FULL`; «вы» ONLY for genuine plural. Engine/terminal messages may use impersonal phrasing.
+5. **Strictly Gender-Neutral Sole Survivor (Выживший):** Never write masculine or feminine past-tense verbs or short adjectives about the player in `INFO.NAM1`, `INFO.RNAM`, `DIAL.FULL`, or quest text (`QUST.NNAM`/`CNAM`). Keep shared multi-speaker NPC lines neutral too.
+6. **Literary Quality & Fallout 4 Fields:** Natural Russian matching each NPC's role, personality, and `EmotionType` (`speakers` table). Translate poems in meter and localize wordplay. Covers `INFO.NAM1`/`RNAM`, `DIAL.FULL`, `QUST.NNAM`/`CNAM`, `OMOD`, `COBJ`, `TERM`, `MESG`, `NOTE`, `PERK`, `KYWD`.
 
-### Step D - Audit & Write
-```powershell
-python $TOOL apply "<path_to_mod.xml>" --work "$REPO\work\<ModName>"
-```
-- `apply` audits, backs up, writes byte-preservingly (BOM, CRLF, untouched tags) and sets `<STATUS>50</STATUS>` («На проверке», NEVER `99`). It re-parses the written XML before replacing the file.
-- Fix every blocker: `missing`, `glyph_err`, `cp1251`, `space_err`, `tag_err`, `unreviewed_80`. `vy_err` and `ya_err` are heuristic warnings — do NOT spawn separate fix-workers for them; spot-fix only real issues in one pass.
-
-## 4. Session Discipline
-- Chain `build-glossary; slice-all` in one command.
-- Do not re-read finished `out/*.json`.
-- Call `apply` directly instead of a separate `audit` first.
-
-## 5. BDD Re-indexing
-`data\BDD_Fallout4_EN-RU.xml.gz` auto-indexes into `data\bdd.sqlite` on first run:
+## 2. Re-indexing BDD (only if BDD changes)
+`data\BDD_Fallout4_EN-RU.xml.gz` auto-indexes into `data\bdd.sqlite` on first run. To re-index manually (supports `.xml`, `.xml.gz`, or `.eet`):
 ```powershell
 python $TOOL index-bdd --bdd "data\BDD_Fallout4_EN-RU.xml.gz"
 python $TOOL index-bdd --bdd "D:\Projects\ESP\BDD\BDD_Fallout4_EN-RU.eet" --dump-xml "data\BDD_Fallout4_EN-RU.xml.gz"
